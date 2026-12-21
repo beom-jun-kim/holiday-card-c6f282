@@ -104,9 +104,9 @@ const RAMP = ' .:-=+*#%';
 const TEXT_RAMP = '.:-=+*#%@';
 const LEVELS = 8;
 // opening pace, in seconds: raise these to slow it down
-const GROW_START = 0.7, GROW_TIME = 7.8, GIFT_GAP = 0.35, GIFT_TIME = 1.2, MSG_TIME = 2.6;
-// the tree's last bit grows very slowly, so presents start GIFT_LEAD before it ends
-const GIFT_LEAD = 1.2, MSG_DELAY = 0.2;
+const GROW_START = 0.7, GROW_TIME = 8.5, GIFT_GAP = 0.35, GIFT_TIME = 1.2, MSG_TIME = 2.6;
+// presents start GIFT_LEAD before the growth ends, just as the star is done
+const GIFT_LEAD = 0.6, MSG_DELAY = 0.6;
 const BAND = 0.07;
 
 function norm(v) { const m = Math.hypot(...v); return v.map(a => a / m); }
@@ -399,6 +399,8 @@ function plot(x, y, z, type, b) {
 
 function lit(nx, ny, nz) { return nx * L[0] + ny * L[1] + nz * L[2]; }
 const ease = p => p < 0 ? 0 : p > 1 ? 1 : 1 - (1 - p) ** 2.2;
+// the tree: a gentle start, then a nearly even climb
+const growEase = p => { p = Math.min(1, Math.max(0, p)); return 0.5 * p + 0.5 * p * p * (3 - 2 * p); };
 
 // ---- loop -----------------------------------------------------------------
 let A = 0.3, paused = false, last = performance.now(), start = last;
@@ -415,7 +417,7 @@ function render(now) {
   if (!paused && drag === null) A += dt * 0.38;
   const T = (now - start) / 1000;
   const since = openedAt === null ? -1 : (now - openedAt) / 1000;
-  const grow = ease((since - GROW_START) / GROW_TIME);
+  const grow = growEase((since - GROW_START) / GROW_TIME);
   front = since < GROW_START ? -9 : FLOOR - 0.02 + (STAR_Y + 0.3 - FLOOR) * grow;
   const ca = Math.cos(A), sa = Math.sin(A);
 
