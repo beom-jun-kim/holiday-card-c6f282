@@ -103,7 +103,9 @@ const L = norm([-0.5, 0.55, -0.67]);
 const RAMP = ' .:-=+*#%';
 const TEXT_RAMP = '.:-=+*#%@';
 const LEVELS = 8;
-const GROW_START = 0.7, GROW_TIME = 5.2, BAND = 0.07;
+// opening pace, in seconds: raise these to slow it down
+const GROW_START = 0.7, GROW_TIME = 7, GIFT_GAP = 0.42, GIFT_TIME = 1.2, MSG_TIME = 2.6;
+const BAND = 0.07;
 
 function norm(v) { const m = Math.hypot(...v); return v.map(a => a / m); }
 function rad(t) { const f = (t * 6) % 1; return R * (1 - t) * (0.78 + 0.22 * (1 - f)) + 0.012; }
@@ -434,7 +436,7 @@ function render(now) {
   }
   const giftT0 = GROW_START + GROW_TIME;
   for (const p of gifts) {
-    const g = ease((since - giftT0 - p.gi * 0.32) / 0.9);
+    const g = ease((since - giftT0 - p.gi * GIFT_GAP) / GIFT_TIME);
     if (g <= 0) continue;
     front = FLOOR - 0.01 + (p.gh + 0.1) * g;
     const x = p.x * ca - p.z * sa, z = p.x * sa + p.z * ca;
@@ -536,7 +538,7 @@ function render(now) {
 
 // the message types itself in, letter by letter, then glimmers
 function message(t, T) {
-  const p = Math.min(1, t / 2.0);
+  const p = Math.min(1, t / MSG_TIME);
   ctx.font = `700 ${mfs}px ${MONO}`;
   ctx.textBaseline = 'top';
   ctx.globalCompositeOperation = 'lighter';
@@ -589,7 +591,7 @@ requestAnimationFrame(frame);
 <script>
 {
   // ---- the letter: an envelope appears once the tree, presents and message are done
-  const LETTER_DELAY = 9, LINE_GAP = 0.45; // seconds
+  const LETTER_DELAY = GROW_START + GROW_TIME + 1 + MSG_TIME + 0.1, LINE_GAP = 0.45; // seconds
   const env = document.getElementById('env'), letter = document.getElementById('letter');
   const body = document.getElementById('letterBody');
   // the 13 ruled lines on letter.webp (1236 x 1600): [baseline y, left x, right x]
