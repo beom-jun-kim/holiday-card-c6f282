@@ -104,7 +104,9 @@ const RAMP = ' .:-=+*#%';
 const TEXT_RAMP = '.:-=+*#%@';
 const LEVELS = 8;
 // opening pace, in seconds: raise these to slow it down
-const GROW_START = 0.7, GROW_TIME = 7, GIFT_GAP = 0.42, GIFT_TIME = 1.2, MSG_TIME = 2.6;
+const GROW_START = 0.7, GROW_TIME = 7.8, GIFT_GAP = 0.35, GIFT_TIME = 1.2, MSG_TIME = 2.6;
+// the tree's last bit grows very slowly, so presents start GIFT_LEAD before it ends
+const GIFT_LEAD = 1.2, MSG_DELAY = 0.2;
 const BAND = 0.07;
 
 function norm(v) { const m = Math.hypot(...v); return v.map(a => a / m); }
@@ -434,7 +436,7 @@ function render(now) {
     const x = p.x * ca - p.z * sa, z = p.x * sa + p.z * ca;
     plot(x, FLOOR, z, 3, Math.max(0, 1 - p.d / 1.9) * (0.7 + 0.3 * Math.sin(p.d * 9 - T * 0.8)));
   }
-  const giftT0 = GROW_START + GROW_TIME;
+  const giftT0 = GROW_START + GROW_TIME - GIFT_LEAD;
   for (const p of gifts) {
     const g = ease((since - giftT0 - p.gi * GIFT_GAP) / GIFT_TIME);
     if (g <= 0) continue;
@@ -523,7 +525,7 @@ function render(now) {
     ctx.fillText(v.tw > 0.7 ? '@' : 'o', v.c * cw, v.r * chh);
   }
 
-  const msgT0 = GROW_START + GROW_TIME + 1.0;
+  const msgT0 = GROW_START + GROW_TIME + MSG_DELAY;
   if (since > msgT0) message(since - msgT0, T);
 
   for (let i = 0; i < snow.length; i++) {
@@ -591,7 +593,7 @@ requestAnimationFrame(frame);
 <script>
 {
   // ---- the letter: an envelope appears once the tree, presents and message are done
-  const LETTER_DELAY = GROW_START + GROW_TIME + 1 + MSG_TIME + 0.1, LINE_GAP = 0.45; // seconds
+  const LETTER_DELAY = GROW_START + GROW_TIME + MSG_DELAY + MSG_TIME + 0.1, LINE_GAP = 0.45; // seconds
   const env = document.getElementById('env'), letter = document.getElementById('letter');
   const body = document.getElementById('letterBody');
   // the 13 ruled lines on letter.webp (1236 x 1600): [baseline y, left x, right x]
