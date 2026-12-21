@@ -27,15 +27,67 @@
   #mus.off { color: rgba(255, 214, 120, .4); border-color: rgba(255, 214, 120, .15); }
   #mus.off::after { content: ""; position: absolute; left: 11px; right: 11px; top: 50%; height: 1.5px; background: currentColor; transform: rotate(-40deg); }
   #mus:focus-visible { outline: 2px solid #ffd166; outline-offset: 3px; }
+  #env { position: fixed; z-index: 5; display: flex; align-items: center; gap: calc(var(--px, 2px) * 3); height: 44px;
+    padding: 0; border: 0; background: none; color: #ffd678; cursor: pointer;
+    opacity: 0; visibility: hidden; transform: translate(-12px, -50%); transition: opacity 1.2s ease, transform 1.2s ease, visibility 1.2s;
+    -webkit-tap-highlight-color: transparent; }
+  #env svg { display: block; flex: none; fill: currentColor; shape-rendering: crispEdges; }
+  #env.on { opacity: 1; visibility: visible; transform: translate(0, -50%); animation: envGlow 2.4s ease-in-out 1.2s infinite; }
+  #env.on svg:last-child { animation: nudge 1.2s step-end infinite; }
+  @keyframes envGlow { 50% { filter: drop-shadow(0 0 7px rgba(255, 214, 120, .9)); } }
+  @keyframes nudge { 50% { transform: translateX(var(--px, 2px)); } }
+  #letter { box-sizing: border-box; width: min(96vw, 560px, max(340px, 66vh)); max-width: none; max-height: 96vh; max-height: 96dvh;
+    margin: auto; padding: 0; border: 0; background: none; overflow: hidden auto; overscroll-behavior: contain; outline: none; }
+  #letter[open] { animation: letterUp .8s cubic-bezier(.2, .8, .25, 1); }
+  #letter::backdrop { background: rgba(0, 0, 0, .45); animation: fadeIn .8s ease; }
+  #letter.closing { opacity: 0; transform: translateY(40px); transition: opacity .3s ease, transform .3s ease; }
+  #paper { position: relative; container-type: inline-size; aspect-ratio: 1236 / 1600; border-radius: 8px; overflow: hidden; background: #ff1a1a; }
+  #paper img { display: block; width: 100%; height: 100%; }
+  #letterBody { position: absolute; inset: 0; outline: none; color: #3a2420;
+    font: 600 calc(4.3cqw * var(--fit, 1))/1.3 "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+  #letterBody p { position: absolute; margin: 0; white-space: pre; transform: translateY(-100%); animation: fadeIn 1s ease both; }
+  #letterClose { display: block; margin: 12px auto 8px; min-height: 44px; padding: 0 30px; border: 1px solid rgba(255, 214, 120, .5); border-radius: 22px;
+    background: rgba(0, 0, 0, .7); color: #ffd678; font: 600 14px/1 "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; cursor: pointer; }
+  #env:focus-visible, #letterClose:focus-visible { outline: 2px solid #ffd166; outline-offset: 3px; }
+  @keyframes letterUp { from { opacity: 0; transform: translateY(70px); } }
+  @keyframes fadeIn { from { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { #env, #env.on, #env.on svg:last-child, #letter, #letter[open], #letter::backdrop, #letterBody p { animation: none; transition: none; } }
 </style>
 </head>
 <body>
+<!-- ===== 편지 내용: 아래 글만 바꾸면 됩니다. =====
+     편지지에 줄이 13개라서 최대 13줄까지 보여요. 한 줄은 17자 안팎, 그림이 있는 첫 두 줄과 마지막 네 줄은 12자 안팎이 좋아요.
+     (줄이 길면 글씨가 자동으로 작아져요. 빈 줄도 한 줄로 셉니다.) -->
+<script type="text/plain" id="letterText">
+유나에게
+메리 크리스마스, 유나야!
+약속한 크리스마스 카드 가져왔다 :D
+올 한 해도 정말 수고 많았어.
+바쁘고 힘든 날도 있었겠지만
+잘 지내 온 네가 참 대단해.
+늘 고맙고, 네가 있어서 든든해.
+오늘은 걱정은 잠시 내려놓고
+맛있는 것도 많이 먹고
+따뜻하게 보내길 바라.
+새해에도 많이 웃자!
+
+유나의 산타가 ♥
+</script>
+<!-- ===== 편지 내용 끝 ===== -->
 <canvas id="c"></canvas>
 <div id="card" role="button" tabindex="0" aria-label="카드 열기">
   <div class="door l"><canvas></canvas></div>
   <div class="door r"><canvas></canvas></div>
 </div>
 <button id="mus" type="button" aria-label="음악 끄기">♪</button>
+<button id="env" type="button" aria-label="편지 열기"></button>
+<dialog id="letter" aria-label="편지">
+  <div id="paper">
+    <img src="letter.webp" alt="">
+    <div id="letterBody" tabindex="0" autofocus></div>
+  </div>
+  <button id="letterClose" type="button">닫기</button>
+</dialog>
 <script>
 // ASCII Christmas tree: a rotating 3D point cloud printed as letters,
 // grown from the floor up, with presents underneath.
@@ -221,21 +273,26 @@ function buildMessage() {
   m.font = font(100);
   const s = Math.min(100 * (W * 0.94) / m.measureText('Merry Christmas').width, H * 0.075);
   const h = s * 2.5;
+  // name, heart and letter button form one row, centered as a whole
+  const name = '정유나 ', heart = '♥';
+  m.font = font(s);
+  const wn = m.measureText(name).width, wh = m.measureText(heart).width;
+  const gap = Math.max(20, Math.min(32, W * 0.025));
+  const rowX = (W - (wn + wh + gap + drawEnvelope(Math.max(2, Math.round(s / 20))))) / 2;
   const res = sampleCells((x, gw) => {
     x.font = font(s);
     x.textBaseline = 'middle';
     x.textAlign = 'center';
     x.fillStyle = '#ffd166';
     x.fillText('Merry Christmas', gw / 2, s * 0.62);
-    const name = '정유나 ', heart = '♥';
-    const wn = x.measureText(name).width, wh = x.measureText(heart).width;
     x.textAlign = 'left';
-    x.fillText(name, gw / 2 - (wn + wh) / 2, s * 1.85);
+    x.fillText(name, rowX, s * 1.85);
     x.fillStyle = '#ff3b55';
-    x.fillText(heart, gw / 2 - (wn + wh) / 2 + wn, s * 1.85);
+    x.fillText(heart, rowX + wn, s * 1.85);
   }, W, h, mcw, mch);
   const top = Math.max(1, Math.round(Math.max(10, H * 0.018) / mch));
   msgBottom = (top + res.nr) * mch;
+  document.getElementById('env').style.left = rowX + wn + wh + gap + 'px';
   msgCells = res.cells.map(k => ({
     c: k.c, r: k.r + top,
     ch: TEXT_RAMP[Math.min(TEXT_RAMP.length - 1, (k.cov * TEXT_RAMP.length) | 0)],
@@ -243,6 +300,41 @@ function buildMessage() {
     thr: Math.random() * 0.7 + (k.c / res.nc) * 0.3,
     ph: Math.random() * TAU
   }));
+  // line the envelope up with the middle of the printed heart
+  const heartRows = msgCells.filter(k => k.red).map(k => k.r);
+  document.getElementById('env').style.top = Math.round((Math.min(...heartRows) + Math.max(...heartRows) + 1) / 2 * mch) + 'px';
+}
+
+// the letter button in pixel art: an envelope and a right arrow ('#' = solid, 'o' = faint paper)
+const ENVELOPE = [
+  '###############',
+  '##ooooooooooo##',
+  '#o#ooooooooo#o#',
+  '#oo#ooooooo#oo#',
+  '#ooo#ooooo#ooo#',
+  '#oooo#ooo#oooo#',
+  '#ooooo###ooooo#',
+  '#ooooooooooooo#',
+  '#ooooooooooooo#',
+  '#ooooooooooooo#',
+  '###############'];
+const ARROW = [
+  '....#...',
+  '....##..',
+  '#######.',
+  '########',
+  '#######.',
+  '....##..',
+  '....#...'];
+// draw it with px-sized pixels and return the button's width
+function drawEnvelope(px) {
+  const env = document.getElementById('env');
+  const path = (art, ch) => art.map((row, y) => [...row].map((c, x) => c === ch ? `M${x} ${y}h1v1h-1z` : '').join('')).join('');
+  const svg = art => `<svg aria-hidden="true" width="${art[0].length * px}" height="${art.length * px}" viewBox="0 0 ${art[0].length} ${art.length}">` +
+    `<path d="${path(art, '#')}"/><path opacity=".2" d="${path(art, 'o')}"/></svg>`;
+  env.style.setProperty('--px', px + 'px');
+  env.innerHTML = svg(ENVELOPE) + svg(ARROW);
+  return env.offsetWidth;
 }
 
 function resize() {
@@ -460,7 +552,7 @@ function message(t, T) {
 
 // ---- input ----------------------------------------------------------------
 addEventListener('resize', resize);
-addEventListener('keydown', e => { if (e.code === 'Space') { paused = !paused; e.preventDefault(); } });
+addEventListener('keydown', e => { if (e.code === 'Space' && !document.getElementById('letter').open) { paused = !paused; e.preventDefault(); } });
 cv.addEventListener('pointerdown', e => { drag = e.clientX; cv.setPointerCapture(e.pointerId); });
 cv.addEventListener('pointermove', e => { if (drag !== null) { A += (e.clientX - drag) * 0.008; drag = e.clientX; } });
 cv.addEventListener('pointerup', () => { drag = null; });
@@ -571,6 +663,52 @@ requestAnimationFrame(frame);
     sync();
   });
   sync();
+}
+</script>
+
+<script>
+{
+  // ---- the letter: an envelope appears once the tree, presents and message are done
+  const LETTER_DELAY = 9, LINE_GAP = 0.45; // seconds
+  const env = document.getElementById('env'), letter = document.getElementById('letter');
+  const body = document.getElementById('letterBody');
+  // the 13 ruled lines on letter.webp (1236 x 1600): [baseline y, left x, right x]
+  const RULES = [[368, 400, 1048], [455, 400, 1048], [541, 192, 1048], [628, 192, 1048], [714, 192, 1048], [800, 192, 1048],
+    [887, 192, 1048], [973, 192, 1048], [1059, 192, 1048], [1144, 192, 936], [1228, 192, 885], [1311, 192, 848], [1395, 192, 825]];
+  const lines = document.getElementById('letterText').textContent.trim().split(/\r?\n/);
+  if (lines.length > RULES.length) console.warn('편지가 13줄을 넘어서 뒷부분이 보이지 않아요.');
+
+  window.startLetter = () => setTimeout(() => env.classList.add('on'), LETTER_DELAY * 1000);
+
+  env.addEventListener('click', () => {
+    let n = 0;
+    body.replaceChildren(...lines.slice(0, RULES.length).map((t, i) => {
+      const p = document.createElement('p'), [y, x] = RULES[i];
+      p.textContent = t;
+      p.style.left = x / 12.36 + '%'; p.style.top = y / 16 + '%';
+      p.style.animationDelay = 0.7 + n * LINE_GAP + 's';
+      if (t.trim()) n++;
+      return p;
+    }));
+    letter.showModal();
+    letter.scrollTop = 0;
+    // shrink the handwriting evenly if any line would run past its rule
+    body.style.setProperty('--fit', 1);
+    const unit = body.clientWidth / 1236;
+    const fit = Math.min(1, ...[...body.children].map((p, i) => (RULES[i][2] - RULES[i][1]) * unit / Math.max(1, p.offsetWidth)));
+    body.style.setProperty('--fit', fit * (fit < 1 ? 0.99 : 1));
+  });
+
+  const close = () => {
+    if (!letter.open || letter.classList.contains('closing')) return;
+    letter.classList.add('closing');
+    setTimeout(() => { letter.close(); letter.classList.remove('closing'); }, 300);
+  };
+  document.getElementById('letterClose').addEventListener('click', close);
+  letter.addEventListener('cancel', e => { e.preventDefault(); close(); });
+  letter.addEventListener('click', e => { if (e.target === letter) close(); }); // tap outside the paper
+  // keep Space for these controls instead of pausing the tree
+  for (const el of [env, letter]) el.addEventListener('keydown', e => e.stopPropagation());
 }
 </script>
 
@@ -757,6 +895,7 @@ requestAnimationFrame(frame);
     card.classList.add('open');
     window.startMusic && window.startMusic();
     window.treeOpened && window.treeOpened();
+    window.startLetter && window.startLetter();
     setTimeout(() => card.classList.add('gone'), 1900);
   };
   card.addEventListener('click', open);
